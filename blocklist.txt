@@ -1,0 +1,1 @@
+# Clip ids (like tw_AbcDef or yt_dQw4w9WgXcQ) or creator:<name>, one per line, to keep out of the app.
