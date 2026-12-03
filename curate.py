@@ -39,9 +39,12 @@ GAMES = [
     {"forum": "rocketleague", "name": "Rocket League", "twitch": "Rocket League", "youtube": "Rocket League gameplay",
      "keywords": ["rocket league", "rocketleague"]},
     {"forum": "bf6", "name": "Battlefield 6", "twitch": "Battlefield 6", "youtube": "Battlefield 6 gameplay",
-     "keywords": ["battlefield 6", "battlefield6", "bf6", "battlefield"]},
+     "keywords": ["battlefield 6", "battlefield6", "bf6", "battlefield"],
+     "exclude": ["battlefield 2042", "bf2042", "2042", "battlefield 1", "bf1", "battlefield 3", "bf3",
+                 "battlefield 4", "bf4", "battlefield v", "bfv", "bad company"]},
     {"forum": "mw4", "name": "Modern Warfare 4", "twitch": "Call of Duty: Modern Warfare 4", "youtube": "Modern Warfare 4 gameplay",
-     "keywords": ["modern warfare 4", "mw4", "modern warfare", "call of duty", "cod", "warzone", "dmz"]},
+     "keywords": ["modern warfare 4", "mw4", "codmw4", "dmz"],
+     "exclude": ["black ops", "bo2", "bo3", "bo4", "bo6", "bo7", "mw2019", "mw 2019", "cold war", "vanguard", "cod mobile", "codm"]},
     {"forum": "fortnite", "name": "Fortnite", "twitch": "Fortnite", "youtube": "Fortnite gameplay",
      "keywords": ["fortnite"]},
 ]
@@ -54,7 +57,8 @@ OTHER_GAMES = ["roblox", "minecraft", "fifa", "ea fc", "valorant", "apex", "amon
                "warframe", "destiny", "pokemon", "mario", "zelda", "sims", "subway surfers"]
 NOT_GAMEPLAY = ["trend", "dance", "dancing", "prank", "irl", "real life", "reaction", "reacts", "meme",
                 "edit", "edits", "asmr", "unboxing", "skit", "cosplay", "drawing", "lego", "toy", "toys",
-                "music video", "lyrics", "song", "trailer", "leak", "leaks", "news", "rumor", "rumors"]
+                "music video", "lyrics", "song", "trailer", "leak", "leaks", "news", "rumor", "rumors",
+                "weekly update", "patch notes", "bundle", "store", "item shop", "giveaway"]
 
 WINDOW_HOURS = 72           # only clips from the last three days
 # Twitch's clip player on iPhone always waits for a tap (no autoplay), so Twitch clips are off
