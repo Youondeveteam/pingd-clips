@@ -63,7 +63,7 @@ NOT_GAMEPLAY = ["trend", "dance", "dancing", "prank", "irl", "real life", "react
 WINDOW_HOURS = 72           # only clips from the last three days
 # Twitch's clip player on iPhone always waits for a tap (no autoplay), so Twitch clips are off
 # for Reels for now. Set above 0 to fetch them again.
-TWITCH_PER_GAME = 0
+TWITCH_PER_GAME = 6
 YOUTUBE_PER_GAME = 10
 PER_CREATOR = 2             # at most this many clips from one streamer or channel per game
 MAX_SECONDS = 180

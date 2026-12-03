@@ -30,6 +30,20 @@
     if (player && player.mute) { value ? player.mute() : player.unMute(); }
   };
 
+  // Tell the app to show the video only once it has really been playing for a moment, so any
+  // start-up overlay from the player has gone. Until then the app shows the clip's cover.
+  function revealWhenSteady(p) {
+    var check = setInterval(function () {
+      if (p.getCurrentTime && p.getCurrentTime() >= 1.0) { clearInterval(check); tell("playing"); }
+    }, 200);
+  }
+  // Loop a little before the end so the player never reaches its "ended" screen.
+  setInterval(function () {
+    if (!player || !player.getDuration) return;
+    var d = player.getDuration(), t = player.getCurrentTime();
+    if (d > 2 && t > d - 0.4) { player.seekTo(0, true); }
+  }, 150);
+
   function onYouTubeIframeAPIReady() {
     if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { tell("error"); return; }
     player = new YT.Player("player", {
@@ -49,7 +63,7 @@
           }, 2500);
         },
         onStateChange: function (e) {
-          if (e.data === YT.PlayerState.PLAYING && !started) { started = true; tell("playing"); }
+          if (e.data === YT.PlayerState.PLAYING && !started) { started = true; revealWhenSteady(e.target); }
           if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(0); e.target.playVideo(); }
         },
         onError: function () { tell("error"); }
