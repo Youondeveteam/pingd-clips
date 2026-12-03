@@ -171,6 +171,19 @@ def seconds(iso_duration):
     return hours * 3600 + minutes * 60 + secs
 
 
+def looks_english(snippet):
+    """YouTube's language hint is loose, so check the video's own language tags and the title."""
+    for key in ("defaultAudioLanguage", "defaultLanguage"):
+        lang = (snippet.get(key) or "").lower()
+        if lang and not lang.startswith("en"):
+            return False
+    letters = [ch for ch in snippet.get("title", "") if ch.isalpha()]
+    if not letters:
+        return False
+    latin = sum(1 for ch in letters if ch.isascii())
+    return latin / len(letters) >= 0.8
+
+
 def youtube_clips(since):
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not key:
@@ -196,7 +209,8 @@ def youtube_clips(since):
                 length = seconds(v["contentDetails"].get("duration"))
                 rating = v["contentDetails"].get("contentRating", {})
                 if (not v["status"].get("embeddable", False) or length == 0 or length > MAX_SECONDS
-                        or rating.get("ytRating") == "ytAgeRestricted" or v["snippet"].get("liveBroadcastContent") != "none"):
+                        or rating.get("ytRating") == "ytAgeRestricted" or v["snippet"].get("liveBroadcastContent") != "none"
+                        or not looks_english(v["snippet"])):
                     continue
                 snippet = v["snippet"]
                 thumbs = snippet.get("thumbnails", {})
