@@ -34,7 +34,8 @@ PAGES_BASE = "https://youondeveteam.github.io/pingd-clips"
 # description, so only clips of that game get in.
 GAMES = [
     {"forum": "gta6", "name": "GTA VI", "twitch": "Grand Theft Auto VI", "youtube": "GTA 6 gameplay",
-     "keywords": ["gta 6", "gta vi", "gta6", "gtavi", "grand theft auto"]},
+     "keywords": ["gta 6", "gta vi", "gta6", "gtavi", "grand theft auto 6", "grand theft auto vi"],
+     "exclude": ["gta 5", "gta v", "gta5", "gtav", "gta online", "gta 4", "gta iv", "san andreas"]},
     {"forum": "rocketleague", "name": "Rocket League", "twitch": "Rocket League", "youtube": "Rocket League gameplay",
      "keywords": ["rocket league", "rocketleague"]},
     {"forum": "bf6", "name": "Battlefield 6", "twitch": "Battlefield 6", "youtube": "Battlefield 6 gameplay",
@@ -47,9 +48,19 @@ GAMES = [
 
 YOUTUBE_GAMING_CATEGORY = "20"   # YouTube's "Gaming" category
 
+# Skip videos that also name another game, or that aren't gameplay (whole words, title and tags).
+OTHER_GAMES = ["roblox", "minecraft", "fifa", "ea fc", "valorant", "apex", "among us", "brawl stars",
+               "free fire", "pubg", "genshin", "league of legends", "overwatch", "rainbow six", "r6",
+               "warframe", "destiny", "pokemon", "mario", "zelda", "sims", "subway surfers"]
+NOT_GAMEPLAY = ["trend", "dance", "dancing", "prank", "irl", "real life", "reaction", "reacts", "meme",
+                "edit", "edits", "asmr", "unboxing", "skit", "cosplay", "drawing", "lego", "toy", "toys",
+                "music video", "lyrics", "song", "trailer", "leak", "leaks", "news", "rumor", "rumors"]
+
 WINDOW_HOURS = 72           # only clips from the last three days
-TWITCH_PER_GAME = 8
-YOUTUBE_PER_GAME = 5
+# Twitch's clip player on iPhone always waits for a tap (no autoplay), so Twitch clips are off
+# for Reels for now. Set above 0 to fetch them again.
+TWITCH_PER_GAME = 0
+YOUTUBE_PER_GAME = 10
 PER_CREATOR = 2             # at most this many clips from one streamer or channel per game
 MAX_SECONDS = 180
 LANGUAGES = {"en"}
@@ -106,6 +117,9 @@ def cap_per_creator(clips, limit):
 # MARK: Twitch
 
 def twitch_clips(since):
+    if TWITCH_PER_GAME <= 0:
+        log("Twitch: turned off (TWITCH_PER_GAME = 0)")
+        return []
     client_id = os.environ.get("TWITCH_CLIENT_ID", "").strip()
     secret = os.environ.get("TWITCH_CLIENT_SECRET", "").strip()
     if not client_id or not secret:
@@ -193,10 +207,19 @@ def looks_english(snippet):
     return latin / len(letters) >= 0.8
 
 
-def mentions_game(snippet, keywords):
-    text = " ".join([snippet.get("title", ""), snippet.get("description", ""),
-                     " ".join(snippet.get("tags", []) or [])]).lower()
-    return any(re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?![a-z0-9])", text) for k in keywords)
+def has_word(text, words):
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", text) for w in words)
+
+
+def is_gameplay_of(snippet, game):
+    """The game must be named in the title or tags; no other game and nothing that isn't gameplay."""
+    text = " ".join([snippet.get("title", ""), " ".join(snippet.get("tags", []) or [])]).lower()
+    text = text.replace("#", " ")
+    if not has_word(text, game["keywords"]):
+        return False
+    if has_word(text, OTHER_GAMES + game.get("exclude", [])):
+        return False
+    return not has_word(text, NOT_GAMEPLAY)
 
 
 def youtube_clips(since):
@@ -212,7 +235,7 @@ def youtube_clips(since):
                 "part": "snippet", "type": "video", "videoDuration": "short", "videoEmbeddable": "true",
                 "videoCategoryId": YOUTUBE_GAMING_CATEGORY,
                 "order": "viewCount", "safeSearch": "strict", "relevanceLanguage": "en",
-                "publishedAfter": iso(since), "q": game["youtube"], "maxResults": 15, "key": key,
+                "publishedAfter": iso(since), "q": game["youtube"], "maxResults": 40, "key": key,
             }))
             ids = [item["id"]["videoId"] for item in search.get("items", [])]
             if not ids:
@@ -228,7 +251,7 @@ def youtube_clips(since):
                         or rating.get("ytRating") == "ytAgeRestricted" or v["snippet"].get("liveBroadcastContent") != "none"
                         or not looks_english(v["snippet"])
                         or v["snippet"].get("categoryId") != YOUTUBE_GAMING_CATEGORY
-                        or not mentions_game(v["snippet"], game["keywords"])):
+                        or not is_gameplay_of(v["snippet"], game)):
                     continue
                 snippet = v["snippet"]
                 thumbs = snippet.get("thumbnails", {})
