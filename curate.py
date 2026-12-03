@@ -54,6 +54,17 @@ def log(message):
     print(message, file=sys.stderr)
 
 
+def describe(error):
+    """The error plus the service's own message (never includes our keys)."""
+    if isinstance(error, urllib.error.HTTPError):
+        try:
+            body = error.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            body = ""
+        return f"{error} {body}".strip()
+    return str(error)
+
+
 def get_json(url, headers=None):
     request = urllib.request.Request(url, headers=headers or {})
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -143,7 +154,7 @@ def twitch_clips(since):
             } for c in clips]
             results.extend(cap_per_creator(entries, PER_CREATOR)[:TWITCH_PER_GAME])
         except (urllib.error.URLError, KeyError, ValueError) as error:
-            log(f"Twitch: {game['twitch']} failed: {error}")
+            log(f"Twitch: {game['twitch']} failed: {describe(error)}")
     return results
 
 
@@ -208,7 +219,7 @@ def youtube_clips(since):
             entries.sort(key=lambda c: c["views"], reverse=True)
             results.extend(cap_per_creator(entries, PER_CREATOR)[:YOUTUBE_PER_GAME])
         except (urllib.error.URLError, KeyError, ValueError) as error:
-            log(f"YouTube: {game['youtube']} failed: {error}")
+            log(f"YouTube: {game['youtube']} failed: {describe(error)}")
     return results
 
 
@@ -230,12 +241,12 @@ def main():
     try:
         twitch = twitch_clips(since)
     except (urllib.error.URLError, KeyError, ValueError) as error:
-        log(f"Twitch failed: {error}")
+        log(f"Twitch failed: {describe(error)}")
         twitch = None
     try:
         youtube = youtube_clips(since)
     except (urllib.error.URLError, KeyError, ValueError) as error:
-        log(f"YouTube failed: {error}")
+        log(f"YouTube failed: {describe(error)}")
         youtube = None
 
     previous = []
