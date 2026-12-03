@@ -2,27 +2,61 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>YouTube video</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  /* The Pingd app handles taps (mute, like) itself, so the player shows no controls. */
+  #player, iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
 </style>
 </head>
 <body>
+<div id="player"></div>
 <script>
-  // Plays one YouTube video in YouTube's official (privacy-enhanced) player. Used by the Pingd app's Reels.
-  var id = new URLSearchParams(location.search).get("v") || "";
-  if (/^[A-Za-z0-9_-]{11}$/.test(id)) {
-    var frame = document.createElement("iframe");
-    frame.src = "https://www.youtube-nocookie.com/embed/" + id +
-      "?autoplay=1&mute=1&playsinline=1&loop=1&playlist=" + id + "&rel=0&modestbranding=1";
-    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    frame.allowFullscreen = true;
-    frame.title = "YouTube video";
-    document.body.appendChild(frame);
+  // Plays one YouTube video in YouTube's official player (IFrame Player API), for the Pingd app's Reels.
+  var query = new URLSearchParams(location.search);
+  var id = query.get("v") || "";
+  var muted = query.get("muted") !== "0";
+  var player = null;
+  var started = false;
+
+  function tell(message) {
+    try { window.webkit.messageHandlers.pingd.postMessage(message); } catch (e) {}
+  }
+  // Called by the app when the person taps to mute or unmute.
+  window.pingdSetMuted = function (value) {
+    muted = value;
+    if (player && player.mute) { value ? player.mute() : player.unMute(); }
+  };
+
+  function onYouTubeIframeAPIReady() {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { tell("error"); return; }
+    player = new YT.Player("player", {
+      host: "https://www.youtube-nocookie.com",
+      videoId: id,
+      playerVars: {
+        autoplay: 1, mute: muted ? 1 : 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
+        playsinline: 1, rel: 0, loop: 1, playlist: id, origin: location.origin
+      },
+      events: {
+        onReady: function (e) {
+          muted ? e.target.mute() : e.target.unMute();
+          e.target.playVideo();
+          // If iOS blocks playing with sound, play muted rather than show a play button.
+          setTimeout(function () {
+            if (!started) { e.target.mute(); e.target.playVideo(); }
+          }, 2500);
+        },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING && !started) { started = true; tell("playing"); }
+          if (e.data === YT.PlayerState.ENDED) { e.target.seekTo(0); e.target.playVideo(); }
+        },
+        onError: function () { tell("error"); }
+      }
+    });
   }
 </script>
+<script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

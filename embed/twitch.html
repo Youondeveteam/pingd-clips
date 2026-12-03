@@ -2,26 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<!-- Twitch asks for embeds of at least 400 px wide; the page is laid out at 420 and the app scales it to fit. -->
+<meta name="viewport" content="width=420, user-scalable=no">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Twitch clip</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  /* The Pingd app handles taps (mute, like) itself, so the player never shows its controls. */
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
 </style>
 </head>
 <body>
 <script>
-  // Plays one Twitch clip in Twitch's official player. Used by the Pingd app's Reels.
-  var clip = new URLSearchParams(location.search).get("clip") || "";
+  // Plays one Twitch clip in Twitch's official player, for the Pingd app's Reels.
+  var query = new URLSearchParams(location.search);
+  var clip = query.get("clip") || "";
+  var muted = query.get("muted") !== "0";
+  var frame = null;
+
+  function tell(message) {
+    try { window.webkit.messageHandlers.pingd.postMessage(message); } catch (e) {}
+  }
+  function source() {
+    return "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(clip) +
+      "&parent=" + encodeURIComponent(location.hostname) +
+      "&autoplay=true&muted=" + (muted ? "true" : "false");
+  }
+  // Called by the app when the person taps to mute or unmute. Twitch's clip player has no
+  // script control, so the clip restarts with the new setting.
+  window.pingdSetMuted = function (value) {
+    if (value === muted || !frame) return;
+    muted = value;
+    frame.src = source();
+  };
+
   if (/^[A-Za-z0-9_-]{1,120}$/.test(clip)) {
-    var frame = document.createElement("iframe");
-    frame.src = "https://clips.twitch.tv/embed?clip=" + encodeURIComponent(clip) +
-      "&parent=" + encodeURIComponent(location.hostname) + "&autoplay=true&muted=true";
+    frame = document.createElement("iframe");
+    frame.src = source();
     frame.allow = "autoplay; fullscreen; encrypted-media";
-    frame.allowFullscreen = true;
     frame.title = "Twitch clip";
+    frame.addEventListener("load", function () {
+      // Give the player a moment to start before the app reveals it.
+      setTimeout(function () { tell("playing"); }, 1200);
+    });
     document.body.appendChild(frame);
+  } else {
+    tell("error");
   }
 </script>
 </body>

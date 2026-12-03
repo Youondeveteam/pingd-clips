@@ -30,13 +30,22 @@ PAGES_BASE = "https://youondeveteam.github.io/pingd-clips"
 
 # Forum id (must match Forum.all in the app), the name shown in the app,
 # the Twitch category name and the YouTube search words.
+# "keywords": a YouTube video must mention one of these (whole words) in its title, tags or
+# description, so only clips of that game get in.
 GAMES = [
-    {"forum": "gta6", "name": "GTA VI", "twitch": "Grand Theft Auto VI", "youtube": "GTA 6 gameplay"},
-    {"forum": "rocketleague", "name": "Rocket League", "twitch": "Rocket League", "youtube": "Rocket League"},
-    {"forum": "bf6", "name": "Battlefield 6", "twitch": "Battlefield 6", "youtube": "Battlefield 6"},
-    {"forum": "mw4", "name": "Modern Warfare 4", "twitch": "Call of Duty: Modern Warfare 4", "youtube": "Modern Warfare 4"},
-    {"forum": "fortnite", "name": "Fortnite", "twitch": "Fortnite", "youtube": "Fortnite"},
+    {"forum": "gta6", "name": "GTA VI", "twitch": "Grand Theft Auto VI", "youtube": "GTA 6 gameplay",
+     "keywords": ["gta 6", "gta vi", "gta6", "gtavi", "grand theft auto"]},
+    {"forum": "rocketleague", "name": "Rocket League", "twitch": "Rocket League", "youtube": "Rocket League gameplay",
+     "keywords": ["rocket league", "rocketleague"]},
+    {"forum": "bf6", "name": "Battlefield 6", "twitch": "Battlefield 6", "youtube": "Battlefield 6 gameplay",
+     "keywords": ["battlefield 6", "battlefield6", "bf6", "battlefield"]},
+    {"forum": "mw4", "name": "Modern Warfare 4", "twitch": "Call of Duty: Modern Warfare 4", "youtube": "Modern Warfare 4 gameplay",
+     "keywords": ["modern warfare 4", "mw4", "modern warfare", "call of duty", "cod", "warzone", "dmz"]},
+    {"forum": "fortnite", "name": "Fortnite", "twitch": "Fortnite", "youtube": "Fortnite gameplay",
+     "keywords": ["fortnite"]},
 ]
+
+YOUTUBE_GAMING_CATEGORY = "20"   # YouTube's "Gaming" category
 
 WINDOW_HOURS = 72           # only clips from the last three days
 TWITCH_PER_GAME = 8
@@ -184,6 +193,12 @@ def looks_english(snippet):
     return latin / len(letters) >= 0.8
 
 
+def mentions_game(snippet, keywords):
+    text = " ".join([snippet.get("title", ""), snippet.get("description", ""),
+                     " ".join(snippet.get("tags", []) or [])]).lower()
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?![a-z0-9])", text) for k in keywords)
+
+
 def youtube_clips(since):
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not key:
@@ -195,6 +210,7 @@ def youtube_clips(since):
         try:
             search = get_json(api + "search?" + urllib.parse.urlencode({
                 "part": "snippet", "type": "video", "videoDuration": "short", "videoEmbeddable": "true",
+                "videoCategoryId": YOUTUBE_GAMING_CATEGORY,
                 "order": "viewCount", "safeSearch": "strict", "relevanceLanguage": "en",
                 "publishedAfter": iso(since), "q": game["youtube"], "maxResults": 15, "key": key,
             }))
@@ -210,7 +226,9 @@ def youtube_clips(since):
                 rating = v["contentDetails"].get("contentRating", {})
                 if (not v["status"].get("embeddable", False) or length == 0 or length > MAX_SECONDS
                         or rating.get("ytRating") == "ytAgeRestricted" or v["snippet"].get("liveBroadcastContent") != "none"
-                        or not looks_english(v["snippet"])):
+                        or not looks_english(v["snippet"])
+                        or v["snippet"].get("categoryId") != YOUTUBE_GAMING_CATEGORY
+                        or not mentions_game(v["snippet"], game["keywords"])):
                     continue
                 snippet = v["snippet"]
                 thumbs = snippet.get("thumbnails", {})
